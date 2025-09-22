@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- ==== mapper 기본설정 ==== -->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- ==== 루트 엘리먼트 & 네임스페이스 설정(프로젝트 전체내에서 유일해야 한다.) ==== -->
+
+<mapper namespace="member">
+
+   <!-- === 로그인 처리하기 === -->
+   <select id="getLoginMember" parameterType="HashMap" resultType="MemberDTO">
+        SELECT userid, name, coin, point, pwdchangegap, registerday, idle, email, mobile, postcode, address, detailaddress, extraaddress,
+		       lastlogingap
+		     , gradelevel
+		FROM 
+		(
+		 select userid, name, coin, point, 
+		        trunc( months_between(sysdate, lastpwdchangedate) ) AS pwdchangegap,
+		        registerday, idle, email, mobile, postcode, address, detailaddress, extraaddress
+		      , gradelevel
+		 from tbl_member
+		 where status = 1 and userid = #{userid} and pwd = #{pwd}
+		) M
+		CROSS JOIN 
+		(
+		 select trunc( months_between(sysdate, max(logindate)) ) AS lastlogingap
+		 from tbl_loginhistory
+		 where fk_userid = #{userid}
+		) H
+   </select>
+
+
+   <!-- === tbl_loginhistory 테이블에 insert 하기 === --> 
+   <insert id="insert_tbl_loginhistory" parameterType="HashMap">
+       insert into tbl_loginhistory(historyno, fk_userid, logindate, clientip)
+       values(seq_historyno.nextval, #{userid}, default, #{clientip})
+   </insert>
+
+
+   <!-- === tbl_member 테이블의 idle 컬럼의 값을 1로 변경하기 === -->
+   <update id="updateIdle" parameterType="String">
+       update tbl_member set idle = 1 
+       where userid = #{userid}
+   </update> 
+   
+   
+   <!-- === 인사관리 페이지에 접속한 이후에, 인사관리 페이지에 접속한 페이지URL, 사용자ID, 접속IP주소, 접속시간을 기록으로 DB에 tbl_empManger_accessTime 테이블에 insert 하도록 한다. === --> 
+   <insert id="insert_accessTime" parameterType="HashMap">
+       insert into tbl_empManger_accessTime(seqAccessTime, pageUrl, fk_userid, clientIP, accessTime)
+       values(seq_seqAccessTime.nextval, #{pageUrl}, #{fk_userid}, #{clientIP}, #{accessTime})
+   </insert>
+   
+   
+   <!-- === 인사관리 페이지별 사용자별 접속통계 가져오기 === -->
+   <resultMap type="HashMap" id="pageurlUsername_map">
+       <result property="pagename" 	column="pagename" 	javaType="String" />
+       <result property="name" 		column="name" 		javaType="String" />
+       <result property="cnt" 		column="cnt" 		javaType="String" />
+   </resultMap>
+   <select id="pageurlUsername" resultMap="pageurlUsername_map">
+		WITH
+		A AS
+		(SELECT pageurl, fk_userid, COUNT(*) AS cnt
+		 FROM tbl_empManger_accessTime
+		 GROUP BY pageurl, fk_userid)
+		SELECT case 
+		          when instr(pageurl, '/employeeList', -1, 1) &gt; 0 then '직원목록'
+		          when instr(pageurl, '/chart', -1, 1) &gt; 0 then '통계차트'
+		          else '기타'
+		       end AS pagename   
+		     , name, cnt
+		FROM A INNER JOIN tbl_member M
+		ON A.fk_userid = M.userid
+		ORDER BY pagename, name
+   </select>
+    
+
+</mapper>
+
+
+
+
+

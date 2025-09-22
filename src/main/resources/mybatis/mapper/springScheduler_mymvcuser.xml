@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- ==== mapper 기본설정 ==== -->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- ==== 루트 엘리먼트 & 네임스페이스 설정(프로젝트 전체내에서 유일해야 한다.) ==== -->
+
+<mapper namespace="springScheduler_mymvcuser">
+
+   <!-- === 스프링스케줄러 (email을 수신할 대상 알아오기) ===  -->
+   <resultMap type="HashMap" id="getReservationList_map">
+       <result property="reservationSeq" 	column="reservationSeq" 	javaType="String" />
+       <result property="fk_userid" 		column="fk_userid" 			javaType="String" />
+       <result property="name" 				column="name" 				javaType="String" />
+       <result property="email" 			column="email" 				javaType="String" />
+       <result property="reservationDate" 	column="reservationDate" 	javaType="String" />
+   </resultMap>
+   <select id="getReservationList" resultMap="getReservationList_map">
+		WITH
+		R AS
+		( SELECT *
+		  FROM tbl_reservation
+		  WHERE mailSendCheck = 0 
+		  AND to_char(reservationDate, 'yyyymmdd') = to_char(sysdate+2, 'yyyymmdd')
+		)
+		SELECT reservationSeq, R.fk_userid, name, email, 
+		       to_char(reservationDate, 'yyyy-mm-dd hh24:mi') as reservationDate 
+		FROM tbl_member M JOIN R
+		ON M.userid = R.fk_userid
+		ORDER BY reservationSeq ASC
+   </select>
+   
+   <!-- === e메일을 발송한 행은 발송했다는 표시해주기 ===  -->
+   <update id="updateMailSendCheck"> <!-- MyBatis 는  collection="array" 라고 하면 자동적으로 파라미터 타입을 String[] 타입으로 인식하므로 parameterType 은 쓰지 않는다. --> 
+        UPDATE tbl_reservation SET mailSendCheck = 1 
+        WHERE reservationSeq IN 
+        <foreach collection="array" item="seq" open="(" separator="," close=")">
+          TO_NUMBER(#{seq})
+       </foreach>
+   </update>
+   
+   
+   
+</mapper>
+
+
+
+
+

@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- ==== mapper 기본설정 ==== -->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- SqlSessionTemplate(myBatis 3.0 이전 버전)을 사용하지 않는 Mapper Interface(myBatis 3.0 이상 버전 부터 사용가능함) 예제 ====  
+     매퍼.xml 파일이 DAO인터페이스를 구현하는 DAO클래스의 역할을 대신해준다. 
+     !!!!!! namespace 는 DAO인터페이스명으로 해야 한다. !!!!!!  --> 
+
+<mapper namespace="com.spring.app.employees.model.EmpDAO">
+
+    <!-- === employees 테이블에서 근무중인 사원들의 부서번호 가져오기 === -->
+	<select id="deptIdList" resultType="String">
+		select distinct nvl(department_id, -9999) as department_id
+		from employees
+		order by department_id asc
+	</select>
+
+    
+	<resultMap type="HashMap" id="employeeList_map">
+	    <result property="department_id" 	column="department_id" 		javaType="String" />
+	    <result property="department_name" 	column="department_name" 	javaType="String" />
+	    <result property="employee_id" 		column="employee_id" 		javaType="String" />
+	    <result property="ename" 			column="ename" 				javaType="String" />
+	    <result property="hire_date" 		column="hire_date" 			javaType="String" />
+	    <result property="month_sal" 		column="month_sal" 			javaType="String" />
+	    <result property="gender" 			column="gender" 			javaType="String" />
+	    <result property="age" 				column="age" 				javaType="String" />
+	</resultMap>
+	<select id="employeeList" resultMap="employeeList_map">
+		SELECT nvl(to_char(E.department_id), ' ') AS department_id,
+		       nvl(D.department_name, ' ') AS department_name,
+		       E.employee_id,
+		       E.first_name || ' ' || E.last_name AS ename,
+		       to_char(E.hire_date, 'yyyy-mm-dd') AS hire_date,
+		       nvl(E.salary + E.salary * E.commission_pct, E.salary) AS month_sal,
+		  
+		  <!-- case when substr(jubun, 7, 1) in('1','3') then '남' else '여' end AS gender, -->
+		       func_gender(E.jubun) AS gender,
+		  
+		  <!-- extract(year from sysdate) - ( to_number(substr(jubun, 1, 2)) + case when substr(jubun, 7, 1) in('1','2') then 1900 else 2000 end ) - ( case when to_date(to_char(sysdate,'yyyy')||substr(jubun,3,4), 'yyyymmdd') &lt;= to_date(to_char(sysdate, 'yyyymmdd'), 'yyyymmdd') then 0 else 1 end ) AS age --> 
+		       func_age(E.jubun) AS age  
+		FROM employees E LEFT JOIN departments D 
+		ON E.department_id = D.department_id
+		ORDER BY E.department_id, E.employee_id
+	</select>
+	
+	
+	<!-- #### 중요 #### 
+		 HashMap 타입으로 매개변수를 받아온 것을 꺼내서 사용할때 
+		 1. 데이터로 사용할때는 #{key명} 이고,
+		 2. 식별자(테이블명, 컬럼명)로 사용할때는 ${key명} 이고,
+		 3. myBatis 에서 제공하는 if 엘리먼트나 choose 엘리먼트 안에서 사용할때는 
+		    그냥 <if test="key명"> <when test="key명"> 으로 사용한다. 
+    -->
+	<!-- === employees 테이블에서 조건에 만족하는 사원들을 가져오기 === -->
+	<select id="employeeListSearch" parameterType="HashMap" resultMap="employeeList_map">
+		SELECT nvl(to_char(E.department_id), ' ') AS department_id,
+		       nvl(D.department_name, ' ') AS department_name,
+		       E.employee_id,
+		       E.first_name || ' ' || E.last_name AS ename,
+		       to_char(E.hire_date, 'yyyy-mm-dd') AS hire_date,
+		       nvl(E.salary + E.salary * E.commission_pct, E.salary) AS month_sal,
+		       func_gender(E.jubun) AS gender,
+		       func_age(E.jubun) AS age 
+		FROM employees E LEFT JOIN departments D 
+		ON E.department_id = D.department_id
+		WHERE 1=1
+		<if test="arr_deptId != null">
+		   AND nvl(E.department_id, -9999) IN
+		   <foreach collection="arr_deptId" index="i" open="(" separator="," close=")">
+		       '${arr_deptId[i]}'
+		   </foreach>
+		</if>
+		<if test="gender != null">
+		   AND func_gender(E.jubun) = #{gender} 
+		</if>
+		ORDER BY E.department_id, E.employee_id
+	</select>
+	
+	
+	<!-- === Excel 파일을 업로드 하면 엑셀데이터를 데이터베이스 테이블에 insert 하기 === -->
+	<insert id="add_employeeList"> <!-- MyBatis 는  collection="list" 라고 하면 자동적으로 파라미터 타입을 java.util.List 타입으로 인식하므로 parameterType 은 쓰지 않아도 된다. --> 
+	   insert all
+       <foreach collection="list" item="map" separator=" "> <!-- <foreach>에서 item="map"으로 지정했기 때문에 MyBatis는 <foreach item="map">을 통해 map 객체를 하나씩 꺼내 사용하므로 map.employee_id, map.first_name 처럼 접근해야 한다. --> 
+          into employees(employee_id, first_name, last_name, email, phone_number, hire_date, job_id, salary, commission_pct, manager_id, department_id, jubun)
+          values(#{map.employee_id}, #{map.first_name}, #{map.last_name}, #{map.email}, #{map.phone_number}, #{map.hire_date}, #{map.job_id}, #{map.salary}, #{map.commission_pct}, #{map.manager_id}, #{map.department_id}, #{map.jubun})  
+       </foreach>
+       select * from dual
+	</insert>
+	
+	
+	<!-- === employees 테이블에서 부서명별 인원수 및 퍼센티지 가져오기 === -->
+	<resultMap type="HashMap" id="employeeCntByDeptname_map">
+	     <result property="department_name" column="department_name"  	javaType="String" />
+	     <result property="cnt" 			column="cnt"  				javaType="String" />
+	     <result property="percentage" 		column="percentage"  		javaType="String" />
+	</resultMap> 
+	<select id="employeeCntByDeptname" resultMap="employeeCntByDeptname_map">
+		 WITH
+		 A AS
+		 (SELECT department_name
+		       , COUNT(*) AS cnt
+		  FROM employees E LEFT JOIN departments D
+		  ON E.department_id = D.department_id
+		  GROUP BY D.department_name)
+		 ,
+		 B AS
+		 (SELECT COUNT(*) AS totalcnt
+		  FROM employees)
+		 SELECT NVL(department_name, '부서없음') AS department_name, 
+		        cnt, 
+		        ROUND((cnt/totalcnt)*100, 2) AS percentage
+		 FROM A CROSS JOIN B 
+		 ORDER BY cnt DESC, A.department_name ASC
+	</select> 
+	
+	
+	<!-- === employees 테이블에서 성별 인원수 및 퍼센티지 가져오기 === -->
+	<resultMap type="HashMap" id="employeeCntByGender_map">
+	    <result property="gender" 		column="gender" 	javaType="String" />
+	    <result property="cnt" 			column="cnt" 		javaType="String" />
+	    <result property="percentage" 	column="percentage" javaType="String" />
+	</resultMap>
+	<select id="employeeCntByGender" resultMap="employeeCntByGender_map">
+		 WITH
+		 A AS
+		 (SELECT func_gender(jubun) AS gender
+		       , COUNT(*) AS cnt
+		  FROM employees
+		  GROUP BY func_gender(jubun)
+		 ) 
+		 ,
+		 B AS
+		 (SELECT COUNT(*) AS totalcnt
+		  FROM employees)
+		 SELECT gender
+		      , cnt
+		      , ROUND((cnt/totalcnt)*100, 2) AS percentage
+		 FROM A CROSS JOIN B
+		 ORDER BY cnt DESC
+	</select>
+	
+	
+	<!-- === employees 테이블에서 성별 입사년도별 인원수 가져오기 === -->
+	<resultMap type="HashMap" id="employeeCntByGenderHireYear_map">
+	    <result property="gender" column="gender" javaType="String"/>
+	    <result property="Y2001"  column="Y2001"  javaType="String"/>
+	    <result property="Y2002"  column="Y2002"  javaType="String"/>
+	    <result property="Y2003"  column="Y2003"  javaType="String"/>
+	    <result property="Y2004"  column="Y2004"  javaType="String"/>
+	    <result property="Y2005"  column="Y2005"  javaType="String"/>
+	    <result property="Y2006"  column="Y2006"  javaType="String"/>
+	    <result property="Y2007"  column="Y2007"  javaType="String"/>
+	    <result property="Y2008"  column="Y2008"  javaType="String"/>
+	    <result property="Y2024"  column="Y2024"  javaType="String"/>
+	</resultMap>
+	<select id="employeeCntByGenderHireYear" resultMap="employeeCntByGenderHireYear_map">
+		SELECT func_gender(jubun) AS gender
+		     , SUM( DECODE( extract(year from hire_date), 2001, 1, 0) ) AS "Y2001"
+		     , SUM( DECODE( extract(year from hire_date), 2002, 1, 0) ) AS "Y2002"
+		     , SUM( DECODE( extract(year from hire_date), 2003, 1, 0) ) AS "Y2003"
+		     , SUM( DECODE( extract(year from hire_date), 2004, 1, 0) ) AS "Y2004"
+		     , SUM( DECODE( extract(year from hire_date), 2005, 1, 0) ) AS "Y2005"
+		     , SUM( DECODE( extract(year from hire_date), 2006, 1, 0) ) AS "Y2006"
+		     , SUM( DECODE( extract(year from hire_date), 2007, 1, 0) ) AS "Y2007"
+		     , SUM( DECODE( extract(year from hire_date), 2008, 1, 0) ) AS "Y2008"
+		     , SUM( DECODE( extract(year from hire_date), 2024, 1, 0) ) AS "Y2024"
+		 FROM employees 
+		 GROUP BY func_gender(jubun)
+		 ORDER BY gender
+	</select> 
+	
+	
+	<!-- === 특정부서명에 근무하는 직원들의 성별 인원수 퍼센티지 알아오기 === -->
+	<select id="genderCntSpecialDeptname" parameterType="String" resultMap="employeeCntByGender_map">
+		 WITH
+		 A AS
+		 (SELECT func_gender(jubun) AS gender
+		       , COUNT(*) AS cnt
+		  FROM employees
+		  <if test="deptname != '부서없음'">
+		  WHERE department_id = (SELECT department_id FROM departments WHERE department_name = #{deptname})
+		  </if>
+		  <if test="deptname == '부서없음'">
+		  WHERE department_id IS null
+		  </if>
+		  GROUP BY func_gender(jubun)
+		 ) 
+		 ,
+		 B AS
+		 (SELECT COUNT(*) AS totalcnt
+		  FROM employees)
+		 SELECT gender
+		      , cnt
+		      , ROUND((cnt/totalcnt)*100, 2) AS percentage
+		 FROM A CROSS JOIN B
+		 ORDER BY gender ASC
+	</select>
+
+</mapper>
+
+
+
+
+
+
+
+

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!-- ==== mapper 기본설정 ==== -->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<!-- ==== 루트 엘리먼트 & 네임스페이스 설정(프로젝트 전체내에서 유일해야 한다.) ==== -->
+
+<mapper namespace="begin">
+
+   <insert id="test_insert">
+      insert into spring_test(no, name, writeday)
+      values(101, '이순신', default)
+   </insert>
+   
+   
+   <!--  !!!! 주의해야할 사항은 리턴타입이 List<E> 이더라도 resultType 은 E 으로 해야만 한다. !!!! -->
+   <!--  
+   <select id="select" resultType="com.spring.app.begin.domain.BeginDTO">
+   -->
+   <select id="select" resultType="BeginDTO"> <!-- mybatis/mybatis-config.xml 에 BeginDTO 라는 alias 를 설정해 두었으므로 괜찮다. --> 
+       select no, name, to_char(writeday, 'yyyy-mm-dd hh24:mi:ss') AS writeday
+       from spring_test
+       order by writeday desc
+   </select>
+   
+   <select id="select_datedto" resultType="BeginDateDTO"> <!-- mybatis/mybatis-config.xml 에 BeginDateDTO 라는 alias 를 설정해 두었으므로 괜찮다. --> 
+       select no, name, writeday
+       from spring_test
+       order by writeday desc
+   </select>
+   
+   
+   <resultMap type="HashMap" id="testMap">
+       <result property="NO" 		column="no" 		javaType="String" />
+       <result property="NAME" 		column="name" 		javaType="String" />
+       <result property="WRITEDAY" 	column="writeday" 	javaType="String" />
+   </resultMap>
+   <select id="select_map" resultMap="testMap">
+       select no, name, to_char(writeday, 'yyyy-mm-dd hh24:mi:ss') AS writeday
+       from spring_test
+       order by writeday desc
+   </select>
+   
+   
+   <insert id="insert_dto" parameterType="BeginDTO">
+       insert into spring_test(no, name, writeday)
+       values(to_number(#{no}), #{name}, default)
+   </insert>
+   
+   
+   <insert id="insert_datedto" parameterType="BeginDateDTO">
+       insert into spring_test(no, name, writeday)
+       values(to_number(#{no}), #{name}, #{writeday})
+   </insert>
+       
+   
+   <!-- #### 중요 #### 
+		 HashMap 타입으로 매개변수를 받아온 것을 꺼내서 사용할때 
+		 1. 데이터로 사용할때는 #{key명} 이고,
+		 2. 식별자(테이블명, 컬럼명)로 사용할때는 ${key명} 이고,
+		 3. myBatis 에서 제공하는 if 엘리먼트나 choose 엘리먼트 안에서 사용할때는 
+		       그냥 <if test="key명"> <when test="key명"> 으로 사용한다. 
+   -->    
+   <insert id="insert_map" parameterType="HashMap">
+       insert into spring_test(no, name, writeday)
+       values(to_number(#{no}), #{name}, default)
+   </insert>   
+   
+   
+   <select id="select_one_dto" parameterType="String" resultType="BeginDTO">
+       select no, name, to_char(writeday, 'yyyy-mm-dd hh24:mi:ss') AS writeday
+       from spring_test
+       where no = to_number(#{no})  
+   </select>
+   
+   
+   <select id="select_one_map" parameterType="Long" resultMap="testMap">
+       select no, name, to_char(writeday, 'yyyy-mm-dd hh24:mi:ss') AS writeday
+       from spring_test
+       where no = #{no}
+   </select> 
+   
+   
+   <update id="update_map" parameterType="HashMap">
+       update spring_test set name = #{name} 
+       where no = #{no}
+   </update>
+   
+   
+   <delete id="delete_one" parameterType="Long">
+       delete from spring_test
+       where no = #{no}
+   </delete>
+   
+   
+   <!-- === ArrayList 타입의 데이터를 DB에 insert 하는 예제 === -->
+   <insert id="insert_haksaeng"> <!-- MyBatis 는  collection="list" 라고 하면 자동적으로 파라미터 타입을 java.util.List 타입으로 인식하므로 parameterType 은 쓰지 않아도 된다. --> 
+       insert all
+       <foreach collection="list" item="dto" separator=" ">
+          into tbl_haksaeng(hakbun, name, email) values (#{dto.hakbun}, #{dto.name}, #{dto.email})
+       </foreach>
+       select * from dual 
+   </insert>
+   
+       
+   <!-- === SQL 구문의 WHERE 절에 in( ) 을 사용하기 === --> 
+   <select id="select_in_list" resultType="HaksaengDTO">  <!-- MyBatis 는  collection="list" 라고 하면 자동적으로 파라미터 타입을 java.util.List 타입으로 인식하므로 parameterType 은 쓰지 않아도 된다. --> 
+       select hakbun, name, email
+       from tbl_haksaeng
+       where name in
+       <foreach collection="list" item="name" open="(" separator="," close=")">
+          #{name}
+       </foreach>
+       order by hakbun asc
+   </select>
+       
+   
+   <!-- === SQL 구문의 WHERE 절에 in( ) 을 사용하기 === -->    
+   <select id="select_in_array" resultType="HaksaengDTO">  <!-- MyBatis 는  collection="array" 라고 하면 자동적으로 파라미터 타입을 String[] 타입으로 인식하므로 parameterType 은 쓰지 않는다. --> 
+   	   select hakbun, name, email
+       from tbl_haksaeng
+       where name in
+       <foreach collection="array" item="name" open="(" separator="," close=")">
+          #{name}
+       </foreach>
+       order by hakbun asc
+   </select>    
+
+</mapper>
+
+
+
+
+

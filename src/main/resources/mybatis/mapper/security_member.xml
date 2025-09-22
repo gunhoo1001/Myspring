@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd"> 
+
+<!-- ===== (#스프링시큐리티09) =====  -->
+
+<mapper namespace="security_member">
+
+    <!-- 회원가입시 아이디중복확인 -->
+	<select id="member_id_check" parameterType="String" resultType="Integer">
+         SELECT count(*)
+         FROM tbl_member_security
+         WHERE memberid = #{memberid}
+    </select>
+    
+    <!-- 회원가입시 이메일중복확인 -->
+    <select id="emailDuplicateCheck" parameterType="String" resultType="Integer">
+         SELECT count(*)
+         FROM tbl_member_security
+         WHERE email = #{email}
+    </select>
+
+    <!-- 회원가입 -->
+	<insert id="insert_member" parameterType="com.spring.app.security.domain.SecurityMemberDTO">
+    	 INSERT INTO tbl_member_security(memberid, passwd, enabled, name, birthday, email, mobile, postcode, address, detail_address, extra_address, registerday, modify_date, last_login_date) 
+    	 VALUES(#{memberid}, #{passwd}, default, #{name}, #{birthday}, #{email}, #{mobile}, #{postcode}, #{address}, #{detail_address}, #{extra_address}, default, default, default)  
+    </insert>
+	
+	
+	<update id="update_last_login" parameterType="String">
+         UPDATE tbl_member_security SET last_login_date = SYSDATE 
+         WHERE memberid = #{memberid}
+    </update>
+        
+    <insert id="insert_member_authority" parameterType="com.spring.app.security.domain.SecurityMemberDTO">
+        INSERT INTO tbl_authorities(num, memberid, authority) 
+       	VALUES(seq_tbl_authorities.nextval, #{memberid}, 'ROLE_USER') 
+    </insert>
+    
+    
+    <select id="findByUsername" parameterType="String" resultType="com.spring.app.security.domain.SecurityMemberDTO">
+        SELECT memberid, passwd, enabled, name, birthday, email, mobile, postcode, address, detail_address, extra_address, 
+               to_char(registerday, 'yyyy-mm-dd hh24:mi:ss') AS registerday,
+               to_char(modify_date, 'yyyy-mm-dd hh24:mi:ss') AS modify_date,
+               to_char(last_login_date, 'yyyy-mm-dd hh24:mi:ss') AS last_login_date 
+        FROM tbl_member_security
+        WHERE memberid = #{memberid}
+    </select>
+    
+    <select id="authorityList" parameterType="String" resultType="String">
+        SELECT authority 
+        FROM tbl_authorities
+        WHERE memberid = #{memberid}
+    </select>
+    
+    <select id="getAllMember" resultType="com.spring.app.security.domain.SecurityMemberDTO">
+        SELECT memberid, passwd, enabled, name, birthday, email, mobile, postcode, address, detail_address, extra_address, 
+               to_char(registerday, 'yyyy-mm-dd hh24:mi:ss') AS registerday,
+               to_char(modify_date, 'yyyy-mm-dd hh24:mi:ss') AS modify_date,
+               to_char(last_login_date, 'yyyy-mm-dd hh24:mi:ss') AS last_login_date 
+        FROM tbl_member_security
+        ORDER BY memberid ASC
+    </select>
+    
+</mapper>
